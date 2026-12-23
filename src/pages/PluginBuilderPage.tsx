@@ -94,7 +94,7 @@ export function PluginBuilderPage() {
               <Plus className="size-4 mr-2" /> New Plugin Request
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-lg">
+          <DialogContent className="w-[90vw] h-[90vh] max-w-none overflow-y-auto">
             <DialogHeader>
               <DialogTitle>New Plugin Request</DialogTitle>
               <DialogDescription>
