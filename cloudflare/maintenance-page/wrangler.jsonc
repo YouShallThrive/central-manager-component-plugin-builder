@@ -1,0 +1,11 @@
+{
+	"name": "plugin-builder-maintenance",
+	"main": "worker.js",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": false,
+	"env": {
+		"staging": {
+			"routes": [{ "pattern": "staging-plugin-builder.ystvps.com/*", "zone_name": "ystvps.com" }]
+		}
+	}
+}
