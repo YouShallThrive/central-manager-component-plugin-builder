@@ -29,12 +29,14 @@ CONFIG = {
         "service_uuid": "qrxsfvy4zg2tjsjxd49xf0py",
         "frontend": ("kloi3tyh2smrrlj7uet6n3gg", "staging"),
         "loopback": "http://127.0.0.1:6340",
+        "served": "http://127.0.0.1:6350",
         "public": "https://staging-plugin-builder.ystvps.com",
     },
     "prod": {
         "service_uuid": "0lrcpbaawfepuyze5aq5o2wb",
         "frontend": ("o3sa12jkl5iexz6jykgqlpiv", "main"),
         "loopback": "http://127.0.0.1:5340",
+        "served": "http://127.0.0.1:5350",
         "public": "https://plugin-builder.ystvps.com",
     },
 }
@@ -98,8 +100,8 @@ def repin_and_deploy(service_uuid, builder, tag):
     if "image:" not in comp:
         comp = base64.b64decode(comp).decode()
     new_comp, n = re.subn(
-        rf"(?m)^(\s*image:\s*){re.escape(builder)}:\S+",
-        rf"\g<1>{tag}", comp)
+        rf"(?m)^([ \t]*)image:[ \t]*['\"]?{re.escape(builder)}:[^\s'\"]+['\"]?(?:\n[ \t]*pull_policy:.*)?",
+        rf"\g<1>image: {tag}\n\g<1>pull_policy: never", comp)
     if n != 1:
         raise SystemExit(f"[deploy_env] expected 1 image pin for {builder}, replaced {n}")
     api("PATCH", f"services/{service_uuid}",
@@ -123,6 +125,27 @@ def wait_healthy(loopback):
     raise SystemExit(f"[deploy_env] stack did not serve on {loopback}")
 
 
+def bundle_name(deployment):
+    hits = re.findall(r"assets[\\/]+(index-[\w-]+\.js)", str(deployment.get("logs") or ""))
+    if not hits:
+        raise SystemExit("[deploy_env] cannot find the built bundle name")
+    return f"assets/{hits[-1]}"
+
+
+def wait_served(frontend, bundle):
+    req = urllib.request.Request(frontend, headers={"User-Agent": "yst-deploy/1.0"})
+    deadline = time.time() + HEALTH_TIMEOUT
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                if bundle in r.read().decode():
+                    return
+        except Exception:
+            pass
+        time.sleep(5)
+    raise SystemExit(f"[deploy_env] {frontend} is not serving {bundle}")
+
+
 def main():
     global TOKEN
     TOKEN = os.environ.get("COOLIFY_API_TOKEN", "")
@@ -139,6 +162,7 @@ def main():
     log(f"built image {tag}")
     repin_and_deploy(cfg["service_uuid"], builder, tag)
     wait_healthy(cfg["loopback"])
+    wait_served(cfg["served"], bundle_name(deployment))
     log(f"{env}/frontend DONE — live at {cfg['public']}")
 
 
