@@ -25,7 +25,7 @@ import {
 import { api } from "../../../convex/_generated/api";
 import type { Doc } from "../../../convex/_generated/dataModel";
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 10;
 
 type Props = {
   plugin: Doc<"customPlugins">;
