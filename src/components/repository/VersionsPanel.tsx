@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "convex/react";
 import { Check, Copy, Download, Loader2, Trash2, Upload } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -14,8 +14,18 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 import { api } from "../../../convex/_generated/api";
 import type { Doc } from "../../../convex/_generated/dataModel";
+
+const PAGE_SIZE = 5;
 
 type Props = {
   plugin: Doc<"customPlugins">;
@@ -73,6 +83,21 @@ export function VersionsPanel({ plugin, onUpload }: Props) {
     useState<Doc<"pluginVersions"> | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil((versions?.length ?? 0) / PAGE_SIZE),
+  );
+  const safePage = Math.min(currentPage, totalPages);
+  const visibleVersions = versions?.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE,
+  );
+
+  useEffect(() => {
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [currentPage, totalPages]);
 
   const updateUrl = `${window.location.origin}/wp-updates/${plugin.slug}.json`;
 
@@ -143,63 +168,123 @@ export function VersionsPanel({ plugin, onUpload }: Props) {
       ) : versions.length === 0 ? (
         <p className="text-sm text-muted-foreground">No versions yet.</p>
       ) : (
-        <ul className="divide-y rounded-lg border">
-          {versions.map(version => {
-            const isCurrent = plugin.activeVersionId === version._id;
-            return (
-              <li key={version._id} className="flex flex-wrap items-start gap-3 p-3">
-                <div className="min-w-0 flex-1 basis-56">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-sm font-semibold">
-                      v{version.version}
-                    </span>
-                    {isCurrent && (
-                      <Badge className="bg-emerald-600 text-xs text-white">
-                        Current
-                      </Badge>
+        <>
+          <ul className="divide-y rounded-lg border">
+            {visibleVersions?.map(version => {
+              const isCurrent = plugin.activeVersionId === version._id;
+              return (
+                <li
+                  key={version._id}
+                  className="flex flex-wrap items-start gap-3 p-3"
+                >
+                  <div className="min-w-0 flex-1 basis-56">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-sm font-semibold">
+                        v{version.version}
+                      </span>
+                      {isCurrent && (
+                        <Badge className="bg-emerald-600 text-xs text-white">
+                          Current
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {formatDate(version.createdAt)} ·{" "}
+                      {formatBytes(version.fileSize)}
+                      {version.uploadedBy ? ` · ${version.uploadedBy}` : ""}
+                    </p>
+                    {version.changelog && (
+                      <pre className="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap font-sans text-xs text-muted-foreground">
+                        {version.changelog}
+                      </pre>
                     )}
                   </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {formatDate(version.createdAt)} · {formatBytes(version.fileSize)}
-                    {version.uploadedBy ? ` · ${version.uploadedBy}` : ""}
-                  </p>
-                  {version.changelog && (
-                    <pre className="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap font-sans text-xs text-muted-foreground">
-                      {version.changelog}
-                    </pre>
-                  )}
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  {!isCurrent && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={busyId === version._id}
-                      onClick={() => setPendingCurrent(version)}
-                    >
-                      {busyId === version._id && (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      )}
-                      Set as current
-                    </Button>
-                  )}
-                  <VersionDownload storageId={version.fileStorageId} />
-                  {!isCurrent && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="text-destructive"
-                      aria-label={`Delete version ${version.version}`}
-                      onClick={() => setPendingDelete(version)}
-                    >
-                      <Trash2 className="size-3.5" />
-                    </Button>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {!isCurrent && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busyId === version._id}
+                        onClick={() => setPendingCurrent(version)}
+                      >
+                        {busyId === version._id && (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        )}
+                        Set as current
+                      </Button>
+                    )}
+                    <VersionDownload storageId={version.fileStorageId} />
+                    {!isCurrent && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-destructive"
+                        aria-label={`Delete version ${version.version}`}
+                        onClick={() => setPendingDelete(version)}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          {totalPages > 1 && (
+            <Pagination>
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationPrevious
+                    href={safePage === 1 ? undefined : "#"}
+                    aria-disabled={safePage === 1}
+                    tabIndex={safePage === 1 ? -1 : undefined}
+                    className={
+                      safePage === 1 ? "pointer-events-none opacity-50" : undefined
+                    }
+                    onClick={event => {
+                      event.preventDefault();
+                      if (safePage > 1) setCurrentPage(safePage - 1);
+                    }}
+                  />
+                </PaginationItem>
+                {Array.from({ length: totalPages }, (_, index) => index + 1).map(
+                  page => (
+                    <PaginationItem key={page}>
+                      <PaginationLink
+                        href="#"
+                        isActive={page === safePage}
+                        aria-label={`Go to page ${page}`}
+                        onClick={event => {
+                          event.preventDefault();
+                          setCurrentPage(page);
+                        }}
+                      >
+                        {page}
+                      </PaginationLink>
+                    </PaginationItem>
+                  ),
+                )}
+                <PaginationItem>
+                  <PaginationNext
+                    href={safePage === totalPages ? undefined : "#"}
+                    aria-disabled={safePage === totalPages}
+                    tabIndex={safePage === totalPages ? -1 : undefined}
+                    className={
+                      safePage === totalPages
+                        ? "pointer-events-none opacity-50"
+                        : undefined
+                    }
+                    onClick={event => {
+                      event.preventDefault();
+                      if (safePage < totalPages) setCurrentPage(safePage + 1);
+                    }}
+                  />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          )}
+        </>
       )}
 
       <AlertDialog
