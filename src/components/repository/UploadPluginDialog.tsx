@@ -237,7 +237,7 @@ export function UploadPluginDialog({
 
   return (
     <Dialog open={open} onOpenChange={next => (next ? onOpenChange(true) : close())}>
-      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[90vw] h-[90vh] max-w-none overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {targetPlugin
